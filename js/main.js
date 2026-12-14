@@ -42,6 +42,7 @@
     // 現在は操作なし。将来はここで input.consumeEvents() を処理して
     // state.setGauge() などを呼ぶ。
     input.consumeEvents();
+    hud.update(dt);
   }
 
   function render() {
