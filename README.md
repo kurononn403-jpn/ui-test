@@ -23,3 +23,8 @@ Game.state.setGauge(50);   // 角度ゲージ
 Game.state.setHealth(30);  // 体力
 Game.state.setOxygen(70);  // 酸素
 ```
+
+## 公開ページ（スマホでも確認可）
+https://claude.ai/artifact/5FnQA7kySK2phNx3jerTyN
+
+ファイルを変更したら、このページも再公開して反映する必要があります。

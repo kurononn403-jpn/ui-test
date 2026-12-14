@@ -135,10 +135,10 @@
   }
 
   // ---- 左下の角度ゲージ -----------------------------------------------
-  function drawAngleGauge(ctx, screenH, gaugeValue) {
+  function drawAngleGauge(ctx, screenH, gaugeValue, safe) {
     const g = CONFIG.angleGauge;
-    const px = CONFIG.margin + g.pivotOffsetX;
-    const py = screenH - CONFIG.margin - g.pivotOffsetY;
+    const px = safe.left + CONFIG.margin + g.pivotOffsetX;
+    const py = screenH - safe.bottom - CONFIG.margin - g.pivotOffsetY;
     const angle = gaugeToAngle(gaugeValue);
 
     ctx.save();
@@ -160,20 +160,23 @@
   }
 
   // ---- HUD 全体 ---------------------------------------------------------
-  function draw(ctx, width, height, state) {
+  function draw(ctx, width, height, state, safe) {
+    safe = safe || { top: 0, right: 0, bottom: 0, left: 0 };
     const m = CONFIG.margin;
     const c = CONFIG.statusBar;
+    const x = safe.left + m;
+    const y = safe.top + m;
 
     // 左上：体力 → 酸素
-    drawStatusRow(ctx, m, m,
+    drawStatusRow(ctx, x, y,
       state.health.value / state.health.max,
       drawHeart, CONFIG.health.iconColor, CONFIG.health.barColor);
-    drawStatusRow(ctx, m, m + c.iconSize + c.rowGap,
+    drawStatusRow(ctx, x, y + c.iconSize + c.rowGap,
       state.oxygen.value / state.oxygen.max,
       drawLungs, CONFIG.oxygen.iconColor, CONFIG.oxygen.barColor);
 
     // 左下：角度ゲージ
-    drawAngleGauge(ctx, height, state.gauge.value);
+    drawAngleGauge(ctx, height, state.gauge.value, safe);
   }
 
   window.Game.hud = { draw, gaugeToAngle, CONFIG };

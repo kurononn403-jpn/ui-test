@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>UI / HUD Test</title>
+  <meta name="claude:search" content="A black-screen HUD test game page. Shows a health bar with a red heart and an oxygen bar with pink lungs in the top left, and a white rotating angle gauge on a light blue rounded track in the bottom left. Used to try out game UI and HUD layouts on phones and desktops." />
   <style>
     html, body {
       margin: 0;
@@ -21,14 +22,19 @@
     }
     canvas {
       display: block;
-      width: 100vw;
-      height: 100vh;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       touch-action: none;
     }
   </style>
 </head>
 <body>
   <canvas id="game"></canvas>
+  <!-- ノッチ等のセーフエリア量を JS から読むための非表示要素 -->
+  <div id="safe" style="position:fixed;visibility:hidden;pointer-events:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
 
   <script src="js/state.js"></script>
   <script src="js/input.js"></script>

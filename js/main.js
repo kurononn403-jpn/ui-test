@@ -12,14 +12,29 @@
   // 高 DPI 画面でもくっきり描くため、内部解像度を devicePixelRatio 倍にする
   function resize() {
     const dpr = window.devicePixelRatio || 1;
-    viewW = window.innerWidth;
-    viewH = window.innerHeight;
+    const rect = canvas.getBoundingClientRect();
+    viewW = rect.width;
+    viewH = rect.height;
     canvas.width = Math.round(viewW * dpr);
     canvas.height = Math.round(viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas);
   resize();
+
+  // セーフエリア（ノッチ・ホームバー）を読み取る
+  const safeEl = document.getElementById('safe');
+  function readSafeArea() {
+    const cs = getComputedStyle(safeEl);
+    return {
+      top: parseFloat(cs.paddingTop) || 0,
+      right: parseFloat(cs.paddingRight) || 0,
+      bottom: parseFloat(cs.paddingBottom) || 0,
+      left: parseFloat(cs.paddingLeft) || 0,
+    };
+  }
 
   input.attach(canvas);
 
@@ -32,7 +47,7 @@
   function render() {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, viewW, viewH);
-    hud.draw(ctx, viewW, viewH, state);
+    hud.draw(ctx, viewW, viewH, state, readSafeArea());
   }
 
   let last = performance.now();
