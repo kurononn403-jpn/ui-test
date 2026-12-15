@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { state, input, hud } = window.Game;
+  const { state, input, hud, game, panel, params } = window.Game;
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
 
@@ -38,16 +38,17 @@
 
   input.attach(canvas);
 
+  game.restart();
+
   function update(dt) {
-    // 現在は操作なし。将来はここで input.consumeEvents() を処理して
-    // state.setGauge() などを呼ぶ。
-    input.consumeEvents();
+    game.update(dt, input.consumeEvents());
     hud.update(dt);
+    panel.update(dt);
   }
 
   function render() {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, viewW, viewH);
+    hud.drawBackground(ctx, viewW, viewH, state.flash);
+    hud.drawVignette(ctx, viewW, viewH, state.concentration.value / state.concentration.max, params.vignetteMax / 100);
     hud.draw(ctx, viewW, viewH, state, readSafeArea());
   }
 

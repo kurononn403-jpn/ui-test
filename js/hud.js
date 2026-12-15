@@ -54,7 +54,16 @@
         duration: 0.18,   // 1回の振れの長さ（秒）
         amplitude: 4,     // 振れ幅（度）
       },
+
+      // 100 到達時：白くフラッシュして激しく震える
+      overflow: {
+        duration: 0.9,    // 秒
+        angleShake: 14,   // 角度の震え幅（度）
+        posShake: 6,      // 位置の震え幅（px）
+      },
     },
+
+    flashColor: '#ffd21f',   // 黄色フラッシュ / 視界の滲みの色
   };
 
   // 角度 = 最小角 + (最大角 − 最小角) × (ゲージ/100)²
@@ -81,7 +90,9 @@
     twitchTimer: 0,     // 次の振れまでの残り秒
     twitchT: -1,        // 振れの経過秒（-1 = 振れていない）
     twitchDir: 1,       // +1 上 / -1 下
+    overflowT: -1,      // 100 到達演出の経過秒（-1 = なし）
   };
+  function triggerOverflow() { anim.overflowT = 0; }
   function nextTwitchDelay() {
     const t = CONFIG.angleGauge.twitch;
     return lerp(t.intervalMin, t.intervalMax, Math.random());
@@ -90,6 +101,11 @@
 
   function update(dt) {
     anim.time += dt;
+
+    if (anim.overflowT >= 0) {
+      anim.overflowT += dt;
+      if (anim.overflowT >= CONFIG.angleGauge.overflow.duration) anim.overflowT = -1;
+    }
 
     const tw = CONFIG.angleGauge.twitch;
     if (anim.twitchT >= 0) {
@@ -186,10 +202,15 @@
   }
 
   // 肺：濃度に応じて下から黄色く染まる
-  function drawLungs(ctx, cx, cy, size, color, tint, tintRatio) {
+  function drawLungs(ctx, cx, cy, size, color, tint, tintRatio, breathing) {
     const s = size / 2;
     ctx.save();
     ctx.translate(cx, cy);
+    if (breathing) {
+      // タッチ中（回復中）は肺がふくらんだりしぼんだりする
+      const k = 1 + 0.1 * (0.5 + 0.5 * Math.sin(anim.time * 9));
+      ctx.scale(k, k);
+    }
     drawLungShape(ctx, s, size, color);
 
     if (tintRatio > 0) {
@@ -242,10 +263,20 @@
     const g = CONFIG.angleGauge;
     const px = safe.left + CONFIG.margin + g.pivotOffsetX;
     const py = screenH - safe.bottom - CONFIG.margin - g.pivotOffsetY;
-    const angle = gaugeToAngle(gaugeValue) + twitchOffset();
+    let angle = gaugeToAngle(gaugeValue) + twitchOffset();
+    let shakeX = 0, shakeY = 0, whiteAlpha = 0;
+    if (anim.overflowT >= 0) {
+      const o = g.overflow;
+      const p = anim.overflowT / o.duration;
+      const k = 1 - p;
+      angle += (Math.random() * 2 - 1) * o.angleShake * k;
+      shakeX = (Math.random() * 2 - 1) * o.posShake * k;
+      shakeY = (Math.random() * 2 - 1) * o.posShake * k;
+      whiteAlpha = Math.min(1, k * 1.4);
+    }
 
     ctx.save();
-    ctx.translate(px, py);
+    ctx.translate(px + shakeX, py + shakeY);
     // 根元を軸に回転（画面上方向へ持ち上がる向きを正とする）
     ctx.rotate(-deg2rad(angle));
 
@@ -264,7 +295,85 @@
       ctx.fillRect(0, -g.thickness / 2, fillLen, g.thickness);
     }
 
+    // 100 到達時の白フラッシュ（背景ごと白く光る）
+    if (whiteAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha = whiteAlpha;
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 24 * whiteAlpha;
+      roundRect(ctx, -g.bgPadding, -bgH / 2, g.length + g.bgPadding * 2, bgH, bgH / 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.restore();
+  }
+
+  // ---- 背景・視界 -------------------------------------------------------
+  // 背景：黒。黄色フラッシュの濃さ（0〜1）だけ黄色に近づく
+  function drawBackground(ctx, w, h, flash) {
+    ctx.fillStyle = mixColor('#000000', CONFIG.flashColor, flash);
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  // 視界の滲み：濃度が上がるほど外側から黄色が内側へ広がる
+  function drawVignette(ctx, w, h, conc, maxAlpha) {
+    if (conc <= 0 || maxAlpha <= 0) return;
+    const cx = w / 2, cy = h / 2;
+    const R = Math.hypot(w, h) / 2;
+    const inner = R * lerp(0.95, 0.15, conc);
+    const [r, g, b] = hexToRgb(CONFIG.flashColor);
+    const a = maxAlpha * Math.min(1, conc * 1.3);
+    const grad = ctx.createRadialGradient(cx, cy, inner, cx, cy, R);
+    grad.addColorStop(0, `rgba(${r},${g},${b},0)`);
+    grad.addColorStop(0.6, `rgba(${r},${g},${b},${a * 0.6})`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},${a})`);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function drawText(ctx, text, x, y, size, align, weight) {
+    ctx.save();
+    ctx.font = `${weight || 700} ${size}px system-ui, -apple-system, "Hiragino Sans", sans-serif`;
+    ctx.textAlign = align || 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(3, size / 6);
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, x, y);
+    ctx.restore();
+  }
+
+  function drawOverlay(ctx, w, h, state, safe) {
+    // 経過時間（右上、「調整」ボタンの下）
+    drawText(ctx, formatTime(state.elapsed), w - safe.right - CONFIG.margin, safe.top + 12 + 44 + 22, 20, 'right', 700);
+
+    if (state.paused && !state.gameOver) {
+      drawText(ctx, '一時停止中', w / 2, h / 2, 26, 'center', 700);
+    }
+
+    if (state.gameOver) {
+      const t = Math.min(1, state.gameOverT / 0.6);
+      ctx.fillStyle = `rgba(0,0,0,${0.7 * t})`;
+      ctx.fillRect(0, 0, w, h);
+      ctx.save();
+      ctx.globalAlpha = t;
+      drawText(ctx, 'GAME OVER', w / 2, h / 2 - 34, 44, 'center', 800);
+      drawText(ctx, `記録 ${formatTime(state.elapsed)}`, w / 2, h / 2 + 18, 22, 'center', 700);
+      if (state.gameOverT > 0.8) {
+        drawText(ctx, 'タップでリスタート', w / 2, h / 2 + 62, 16, 'center', 500);
+      }
+      ctx.restore();
+    }
   }
 
   // ---- HUD 全体 ---------------------------------------------------------
@@ -286,12 +395,14 @@
     const ox = CONFIG.oxygen;
     drawStatusRow(ctx, x, y + c.iconSize + c.rowGap,
       state.oxygen.value / state.oxygen.max,
-      (ctx, cx, cy, size) => drawLungs(ctx, cx, cy, size, ox.iconColor, ox.tintColor, conc),
+      (ctx, cx, cy, size) => drawLungs(ctx, cx, cy, size, ox.iconColor, ox.tintColor, conc, state.recovering),
       mixColor(ox.barColor, ox.tintColor, conc));
 
     // 左下：角度ゲージ
     drawAngleGauge(ctx, height, state.gauge.value, safe);
+
+    drawOverlay(ctx, width, height, state, safe);
   }
 
-  window.Game.hud = { update, draw, gaugeToAngle, CONFIG };
+  window.Game.hud = { update, draw, drawBackground, drawVignette, triggerOverflow, gaugeToAngle, CONFIG };
 })();
