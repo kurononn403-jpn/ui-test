@@ -33,6 +33,7 @@
       <button type="button" id="btn-pause">一時停止</button>
       <button type="button" id="btn-restart">リスタート</button>
       <button type="button" id="btn-flash">フラッシュ</button>
+      <button type="button" id="btn-sound">効果音テスト</button>
       <button type="button" id="btn-close" aria-label="閉じる">閉じる</button>
     </div>
     <div class="status" id="status"></div>
@@ -84,6 +85,11 @@
   btnPause.addEventListener('click', () => { state.paused = !state.paused; });
   document.getElementById('btn-restart').addEventListener('click', () => G.game.restart());
   document.getElementById('btn-flash').addEventListener('click', () => G.game.triggerFlash());
+  document.getElementById('btn-sound').addEventListener('click', () => {
+    G.sound.unlock();
+    // resume は少し遅れて反映されることがあるので、わずかに待って鳴らす
+    setTimeout(() => G.sound.playFlash(), 60);
+  });
   // 調整値を JSON でコピー（コピーできない環境では下の欄に表示して手動でコピー）
   const copyBox = document.getElementById('copy-box');
   const btnCopy = document.getElementById('btn-copy');
@@ -134,7 +140,7 @@
       ` / 現在の間隔 ${G.game.currentFlashInterval().toFixed(1)}秒\n` +
       `ゲージ初期値 ${state.gaugeBase} / 100到達 ${state.overflowCount}回` +
       ` / 濃度による体力 ${hpRate >= 0 ? '+' : ''}${hpRate.toFixed(1)}/秒\n` +
-      `効果音 ${G.sound.flashCount}件 / ゲージ画像 ${['bg', 'empty', 'fill', 'base'].filter((k) => G.assets.gauge[k]).join('・') || 'なし'}`;
+      `効果音 ${G.sound.flashCount}件（音声: ${G.sound.state}） / ゲージ画像 ${['bg', 'empty', 'fill', 'base'].filter((k) => G.assets.gauge[k]).join('・') || 'なし'}`;
   }
 
   G.panel = { update };

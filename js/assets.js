@@ -37,6 +37,12 @@
     return actx;
   }
 
+  // iPhone ではマナーモード（消音スイッチ）中は Web Audio が消音される。
+  // 対応する iOS（17 以降）では「再生」扱いにして、マナーモードでも鳴らす。
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+  } catch (e) { /* 非対応なら何もしない */ }
+
   async function loadFlashSounds() {
     const base = 'assets/sounds/flash/';
     let list = [];
@@ -60,13 +66,27 @@
   }
 
   const sound = {
-    // 最初のタッチ / キー入力で呼ぶ（それまでブラウザは音を鳴らせない）
+    // タッチ / クリック / キー入力のたびに呼ぶ（それまでブラウザは音を鳴らせない）。
+    // iPhone はタッチの「指を離した時」しか認めないことがあるため、複数のイベントで試す。
+    // また、無音を 1 回鳴らすことで確実に音声を有効化する。
     unlock() {
       const ctx = getContext();
-      if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+      if (!ctx || ctx.state === 'running') return;
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = ctx.createBuffer(1, 1, 22050);
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch (e) { /* 無視 */ }
+      if (ctx.resume) ctx.resume().catch(() => {});
     },
     playFlash() {
-      if (!flashBuffers.length || !actx || actx.state !== 'running') return;
+      if (!flashBuffers.length || !actx) return;
+      if (actx.state !== 'running') {
+        // アプリ切り替えなどで止まった（iPhone の interrupted 等）場合は再開を試みる
+        actx.resume && actx.resume().catch(() => {});
+        if (actx.state !== 'running') return;
+      }
       const vol = (G.params.sfxVolume ?? 80) / 100;
       if (vol <= 0) return;
       // 同じ音が続かないように選ぶ
@@ -81,6 +101,7 @@
       src.start();
     },
     get flashCount() { return flashBuffers.length; },
+    get state() { return actx ? actx.state : (AC ? '未作成' : '非対応'); },
   };
 
   loadFlashSounds();

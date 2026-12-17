@@ -38,8 +38,10 @@
 
   input.attach(canvas);
   // 効果音は最初のタッチで有効になる（ブラウザの自動再生制限のため）
-  canvas.addEventListener('pointerdown', () => window.Game.sound.unlock());
-  window.addEventListener('keydown', () => window.Game.sound.unlock());
+  const unlockSound = () => window.Game.sound.unlock();
+  ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'].forEach((type) => {
+    window.addEventListener(type, unlockSound, { capture: true, passive: true });
+  });
 
   game.restart();
 
