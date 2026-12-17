@@ -42,8 +42,12 @@
       <h2>${g.title}</h2>
       ${g.items.map(([k, label, , min, max, step]) => row('p-' + k, label, min, max, step, params[k])).join('')}
     `).join('')}
-    <div class="bar"><button type="button" id="btn-reset">パラメータを初期値に戻す</button></div>
-    <p class="hint">スライダーの値はこの端末に保存されます。</p>
+    <div class="bar">
+      <button type="button" id="btn-copy">調整値をコピー</button>
+      <button type="button" id="btn-reset">パラメータを初期値に戻す</button>
+    </div>
+    <textarea id="copy-box" readonly hidden></textarea>
+    <p class="hint">スライダーの値はこの端末に保存されます。他の端末でも同じにしたい時は「調整値をコピー」して Claude に貼り付けてください。</p>
   `;
 
   // ---- テスト用スライダー ----
@@ -80,6 +84,23 @@
   btnPause.addEventListener('click', () => { state.paused = !state.paused; });
   document.getElementById('btn-restart').addEventListener('click', () => G.game.restart());
   document.getElementById('btn-flash').addEventListener('click', () => G.game.triggerFlash());
+  // 調整値を JSON でコピー（コピーできない環境では下の欄に表示して手動でコピー）
+  const copyBox = document.getElementById('copy-box');
+  const btnCopy = document.getElementById('btn-copy');
+  btnCopy.addEventListener('click', async () => {
+    const text = JSON.stringify(params);
+    copyBox.value = text;
+    copyBox.hidden = false;
+    copyBox.select();
+    try {
+      await navigator.clipboard.writeText(text);
+      btnCopy.textContent = 'コピーしました';
+    } catch (e) {
+      btnCopy.textContent = '下の欄からコピーしてください';
+    }
+    setTimeout(() => { btnCopy.textContent = '調整値をコピー'; }, 2500);
+  });
+
   document.getElementById('btn-reset').addEventListener('click', () => {
     G.resetParams();
     paramEls.forEach(({ k, input, out, step }) => { input.value = params[k]; out.textContent = fmt(params[k], step); });

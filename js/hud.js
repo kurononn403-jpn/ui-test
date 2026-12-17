@@ -287,7 +287,14 @@
 
   // ---- 左下の角度ゲージ -----------------------------------------------
   function drawAngleGauge(ctx, screenH, gaugeValue, safe) {
-    const g = CONFIG.angleGauge;
+    const P = window.Game.params;
+    // 大きさ・位置は調整パネル（ゲージの見た目）の値を使う
+    const g = Object.assign({}, CONFIG.angleGauge, {
+      length: P.gaugeLength,
+      thickness: P.gaugeThickness,
+      pivotOffsetX: P.gaugePivotX,
+      pivotOffsetY: P.gaugePivotY,
+    });
     const px = safe.left + CONFIG.margin + g.pivotOffsetX;
     const py = screenH - safe.bottom - CONFIG.margin - g.pivotOffsetY;
     let angle = gaugeToAngle(gaugeValue) + twitchOffset();
@@ -309,18 +316,29 @@
 
     // 自作素材（assets/gauge/ に置いた画像）があればそれを使い、無ければ図形で描く
     const img = window.Game.assets ? window.Game.assets.gauge : {};
-    const bgH = window.Game.params.gaugeBgHeight; // 背景（bg）の縦の長さ
-    const bgX = -g.bgPadding, bgY = -bgH / 2, bgW = g.length + g.bgPadding * 2;
+    const bgH = P.gaugeBgHeight;                                  // 背景（bg）の縦の長さ
+    const bgX = -P.gaugeBgStart;                                  // 根元側へのはみ出し
+    const bgW = g.length + P.gaugeBgStart + P.gaugeBgEnd;         // 先端側へのはみ出し込みの長さ
+    const bgY = -bgH / 2 + P.gaugeBgOffsetY;                      // 上下のずらし（＋で下）
+    const bgAngle = deg2rad(P.gaugeBgAngle);                      // 背景だけの傾き
+    const withBgTransform = (draw) => {
+      ctx.save();
+      ctx.rotate(-bgAngle);
+      draw();
+      ctx.restore();
+    };
     const barY = -g.thickness / 2;
 
     // 背景：端が丸い細長い水色の長方形
-    if (img.bg) {
-      ctx.drawImage(img.bg, bgX, bgY, bgW, bgH);
-    } else {
-      roundRect(ctx, bgX, bgY, bgW, bgH, bgH / 2);
-      ctx.fillStyle = g.bgColor;
-      ctx.fill();
-    }
+    withBgTransform(() => {
+      if (img.bg) {
+        ctx.drawImage(img.bg, bgX, bgY, bgW, bgH);
+      } else {
+        roundRect(ctx, bgX, bgY, bgW, bgH, bgH / 2);
+        ctx.fillStyle = g.bgColor;
+        ctx.fill();
+      }
+    });
 
     // バー本体：空の部分はピンク、根元から値に応じて白がたまる
     if (img.empty) {
@@ -351,7 +369,8 @@
       ctx.globalAlpha = whiteAlpha;
       ctx.shadowColor = '#ffffff';
       ctx.shadowBlur = 24 * whiteAlpha;
-      roundRect(ctx, -g.bgPadding, -bgH / 2, g.length + g.bgPadding * 2, bgH, bgH / 2);
+      ctx.rotate(-bgAngle);
+      roundRect(ctx, bgX, bgY, bgW, bgH, bgH / 2);
       ctx.fillStyle = '#ffffff';
       ctx.fill();
       ctx.restore();
@@ -364,7 +383,10 @@
 
   // 根元の土台：位置は固定（バーの回転・震えの影響を受けない）
   function drawGaugeHub(ctx, px, py, gaugeValue, image) {
-    const h = CONFIG.angleGauge.hub;
+    const P = window.Game.params;
+    const h = Object.assign({}, CONFIG.angleGauge.hub, { size: P.hubSize, fontSize: P.hubFontSize });
+    px += P.hubOffsetX;  // ＋で右
+    py += P.hubOffsetY;  // ＋で下
     const r = h.size / 2;
     if (image) {
       // 縦横比を保ったまま size × size に収める
@@ -388,9 +410,10 @@
     ctx.lineJoin = 'round';
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-    ctx.strokeText(`${pct}%`, px, py + 1);
+    const tx = px + P.pctOffsetX, ty = py + 1 + P.pctOffsetY;
+    ctx.strokeText(`${pct}%`, tx, ty);
     ctx.fillStyle = h.textColor;
-    ctx.fillText(`${pct}%`, px, py + 1);
+    ctx.fillText(`${pct}%`, tx, ty);
     ctx.restore();
   }
 
