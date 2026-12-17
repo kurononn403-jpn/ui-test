@@ -41,7 +41,9 @@
     ${TESTS.map(([k, label]) => row('t-' + k, label, 0, 100, 1, 0)).join('')}
     ${paramGroups.map((g) => `
       <h2>${g.title}</h2>
-      ${g.items.map(([k, label, , min, max, step]) => row('p-' + k, label, min, max, step, params[k])).join('')}
+      ${g.items.map(([k, label, , min, max, step]) => step === 'toggle'
+        ? `<label class="row toggle" for="p-${k}"><span class="name">${label}</span><input type="checkbox" id="p-${k}"${params[k] ? ' checked' : ''}></label>`
+        : row('p-' + k, label, min, max, step, params[k])).join('')}
     `).join('')}
     <div class="bar">
       <button type="button" id="btn-copy">調整値をコピー</button>
@@ -71,6 +73,11 @@
   const paramEls = [];
   paramGroups.forEach((g) => g.items.forEach(([k, , , , , step]) => {
     const input = document.getElementById('p-' + k);
+    if (step === 'toggle') {
+      input.addEventListener('change', () => { params[k] = input.checked ? 1 : 0; G.saveParams(); });
+      paramEls.push({ k, input, toggle: true });
+      return;
+    }
     const out = document.getElementById('p-' + k + '-out');
     input.addEventListener('input', () => {
       params[k] = Number(input.value);
@@ -109,7 +116,11 @@
 
   document.getElementById('btn-reset').addEventListener('click', () => {
     G.resetParams();
-    paramEls.forEach(({ k, input, out, step }) => { input.value = params[k]; out.textContent = fmt(params[k], step); });
+    paramEls.forEach(({ k, input, out, step, toggle }) => {
+      if (toggle) { input.checked = !!params[k]; return; }
+      input.value = params[k];
+      out.textContent = fmt(params[k], step);
+    });
   });
 
   function setOpen(open) {

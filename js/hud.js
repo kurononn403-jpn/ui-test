@@ -104,7 +104,25 @@
     twitchDir: 1,       // +1 上 / -1 下
     overflowT: -1,      // 100 到達演出の経過秒（-1 = なし）
   };
-  function triggerOverflow() { anim.overflowT = 0; }
+  // 100 到達時：体力とゲージは即座に減らさず、表示上は from から現在値へアニメーションで減らす
+  const drop = { t: -1, health: 0, gauge: 0 };
+  function triggerOverflow(fromHealth, fromGauge) {
+    anim.overflowT = 0;
+    if (fromHealth !== undefined) {
+      drop.t = 0;
+      drop.health = fromHealth;
+      drop.gauge = fromGauge;
+    }
+  }
+  // 表示用の値（減少アニメーション中は補間した値）
+  function shownValue(key, actual) {
+    if (drop.t < 0) return actual;
+    const dur = window.Game.params.dropTime;
+    if (dur <= 0) return actual;
+    const p = clamp01(drop.t / dur);
+    const e = 1 - Math.pow(1 - p, 3); // 最初速く、最後ゆっくり
+    return lerp(drop[key], actual, e);
+  }
   // ゲージが高いほど振れの間隔が短くなる（params.twitchFastest% まで）
   let twitchRate = 1;
   function nextTwitchDelay() {
@@ -116,6 +134,10 @@
   function update(dt, state) {
     const P = window.Game.params;
     anim.time += dt;
+    if (drop.t >= 0) {
+      drop.t += dt;
+      if (drop.t >= P.dropTime) drop.t = -1;
+    }
 
     // 体力が少ないほど、鼓動を速く大きく
     const danger = state ? 1 - clamp01(state.health.value / state.health.max) : 0;
@@ -525,7 +547,7 @@
 
     // 左上：体力（鼓動するハート）
     drawStatusRow(ctx, x, y,
-      state.health.value / state.health.max,
+      shownValue('health', state.health.value) / state.health.max,
       (ctx, cx, cy, size) => drawHeart(ctx, cx, cy, size, CONFIG.health.iconColor),
       CONFIG.health.barColor);
 
@@ -537,7 +559,7 @@
       mixColor(ox.barColor, ox.tintColor, conc));
 
     // 左下：角度ゲージ
-    drawAngleGauge(ctx, height, state.gauge.value, safe);
+    drawAngleGauge(ctx, height, shownValue('gauge', state.gauge.value), safe);
 
     drawOverlay(ctx, width, height, state, safe);
   }

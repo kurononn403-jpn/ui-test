@@ -29,11 +29,13 @@
 
   // ゲージが 100 に達した：体力半減、初期値を段階的に上げて戻す
   function gaugeOverflow() {
+    const fromHealth = state.health.value;
+    const fromGauge = state.gauge.value;
     state.setHealth(state.health.value / 2);
     state.overflowCount += 1;
     state.gaugeBase = Math.min(P.gaugeBaseMax, state.gaugeBase + P.gaugeBaseStep);
     state.setGauge(state.gaugeBase);
-    window.Game.hud.triggerOverflow();
+    window.Game.hud.triggerOverflow(fromHealth, fromGauge);
   }
 
   // 濃度による体力の変化（/秒）
@@ -57,7 +59,11 @@
     // 黄色フラッシュ：発生 → 徐々に黒へ
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt / P.flashFade);
     state.nextFlash -= dt;
-    if (state.nextFlash <= 0) triggerFlash();
+    if (state.nextFlash <= 0) {
+      // 設定でオフの時は起こさない（タイマーだけ回す）
+      if (P.flashEnabled) triggerFlash();
+      else state.nextFlash = rollFlashDelay();
+    }
 
     const pressed = input.isPressed();
     state.recovering = pressed;
