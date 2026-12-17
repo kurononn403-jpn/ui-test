@@ -52,7 +52,6 @@
   function render() {
     hud.drawBackground(ctx, viewW, viewH, state.flash);
     hud.drawVignette(ctx, viewW, viewH, state.concentration.value / state.concentration.max, params.vignetteMax / 100);
-    hud.drawDamageFlash(ctx, viewW, viewH, state);
     hud.draw(ctx, viewW, viewH, state, readSafeArea());
   }
 

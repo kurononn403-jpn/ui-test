@@ -89,7 +89,6 @@
     time: 0,
     heartPhase: 0,      // 鼓動の位相（0〜1）。速さが変わっても途切れないよう積算する
     heartAmp: 1,        // 鼓動の大きさの倍率
-    damageT: 0,         // ダメージ点滅用の時間
     twitchTimer: 0,     // 次の振れまでの残り秒
     twitchT: -1,        // 振れの経過秒（-1 = 振れていない）
     twitchDir: 1,       // +1 上 / -1 下
@@ -107,7 +106,6 @@
   function update(dt, state) {
     const P = window.Game.params;
     anim.time += dt;
-    anim.damageT += dt;
 
     // 体力が少ないほど、鼓動を速く大きく
     const danger = state ? 1 - clamp01(state.health.value / state.health.max) : 0;
@@ -359,23 +357,6 @@
     ctx.fillRect(0, 0, w, h);
   }
 
-  // ダメージ中の細かい点滅：濃度ダメージは黄色、酸素切れは赤
-  function drawDamageFlash(ctx, w, h, state) {
-    const P = window.Game.params;
-    const maxA = P.damageFlashMax / 100;
-    if (maxA <= 0 || state.paused || state.gameOver) return;
-    // 矩形波に近い明滅（細かくチカチカ）
-    const blink = (offset) => (Math.sin((anim.damageT * P.damageFlashHz + offset) * Math.PI * 2) > 0 ? 1 : 0.25);
-    const layers = [];
-    if (state.concDamage > 0) layers.push([CONFIG.flashColor, state.concDamage, 0]);
-    if (state.o2Damage) layers.push(['#ff1a1a', 1, 0.5]);
-    for (const [color, strength, offset] of layers) {
-      const [r, g, b] = hexToRgb(color);
-      ctx.fillStyle = `rgba(${r},${g},${b},${maxA * strength * blink(offset)})`;
-      ctx.fillRect(0, 0, w, h);
-    }
-  }
-
   // 視界の滲み：濃度が上がるほど外側から黄色が内側へ広がる
   function drawVignette(ctx, w, h, conc, maxAlpha) {
     if (conc <= 0 || maxAlpha <= 0) return;
@@ -463,5 +444,5 @@
     drawOverlay(ctx, width, height, state, safe);
   }
 
-  window.Game.hud = { update, draw, drawBackground, drawVignette, drawDamageFlash, triggerOverflow, gaugeToAngle, CONFIG };
+  window.Game.hud = { update, draw, drawBackground, drawVignette, triggerOverflow, gaugeToAngle, CONFIG };
 })();
