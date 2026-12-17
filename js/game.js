@@ -17,6 +17,7 @@
 
   function triggerFlash() {
     state.flash = 1;
+    if (window.Game.sound) window.Game.sound.playFlash();
     state.nextFlash = rollFlashDelay();
   }
 
@@ -76,10 +77,13 @@
     } else {
       state.setOxygen(state.oxygen.value - P.o2Drain * dt);
     }
-    if (state.oxygen.value <= 0) hpRate -= P.hpDrainNoO2;
+    state.o2Damage = state.oxygen.value <= 0 && P.hpDrainNoO2 > 0;
+    if (state.o2Damage) hpRate -= P.hpDrainNoO2;
 
-    // 濃度による体力変化
-    hpRate += concentrationHpRate(state.concentration.value);
+    // 濃度による体力変化（ダメージ中は濃度 50→100 で点滅の強さ 0.4→1）
+    const concRate = concentrationHpRate(state.concentration.value);
+    hpRate += concRate;
+    state.concDamage = concRate < 0 ? lerp(0.4, 1, (state.concentration.value - 50) / 50) : 0;
 
     // 体力が半分を切ると、ゲージが時間で増える（少ないほど速い）
     const half = state.health.max / 2;
@@ -94,6 +98,8 @@
 
     if (state.health.value <= 0) {
       state.gameOver = true;
+      state.o2Damage = false;
+      state.concDamage = 0;
       state.gameOverT = 0;
       state.recovering = false;
     }

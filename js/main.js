@@ -37,18 +37,22 @@
   }
 
   input.attach(canvas);
+  // 効果音は最初のタッチで有効になる（ブラウザの自動再生制限のため）
+  canvas.addEventListener('pointerdown', () => window.Game.sound.unlock());
+  window.addEventListener('keydown', () => window.Game.sound.unlock());
 
   game.restart();
 
   function update(dt) {
     game.update(dt, input.consumeEvents());
-    hud.update(dt);
+    hud.update(dt, state);
     panel.update(dt);
   }
 
   function render() {
     hud.drawBackground(ctx, viewW, viewH, state.flash);
     hud.drawVignette(ctx, viewW, viewH, state.concentration.value / state.concentration.max, params.vignetteMax / 100);
+    hud.drawDamageFlash(ctx, viewW, viewH, state);
     hud.draw(ctx, viewW, viewH, state, readSafeArea());
   }
 

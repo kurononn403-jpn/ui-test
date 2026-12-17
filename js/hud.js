@@ -87,20 +87,39 @@
   // ---- アニメーション状態 ----------------------------------------------
   const anim = {
     time: 0,
+    heartPhase: 0,      // 鼓動の位相（0〜1）。速さが変わっても途切れないよう積算する
+    heartAmp: 1,        // 鼓動の大きさの倍率
+    damageT: 0,         // ダメージ点滅用の時間
     twitchTimer: 0,     // 次の振れまでの残り秒
     twitchT: -1,        // 振れの経過秒（-1 = 振れていない）
     twitchDir: 1,       // +1 上 / -1 下
     overflowT: -1,      // 100 到達演出の経過秒（-1 = なし）
   };
   function triggerOverflow() { anim.overflowT = 0; }
+  // ゲージが高いほど振れの間隔が短くなる（params.twitchFastest% まで）
+  let twitchRate = 1;
   function nextTwitchDelay() {
     const t = CONFIG.angleGauge.twitch;
-    return lerp(t.intervalMin, t.intervalMax, Math.random());
+    return lerp(t.intervalMin, t.intervalMax, Math.random()) * twitchRate;
   }
   anim.twitchTimer = nextTwitchDelay();
 
-  function update(dt) {
+  function update(dt, state) {
+    const P = window.Game.params;
     anim.time += dt;
+    anim.damageT += dt;
+
+    // 体力が少ないほど、鼓動を速く大きく
+    const danger = state ? 1 - clamp01(state.health.value / state.health.max) : 0;
+    const bpm = lerp(CONFIG.heartbeat.bpm, P.heartBpmMax, danger);
+    anim.heartPhase = (anim.heartPhase + dt * bpm / 60) % 1;
+    anim.heartAmp = lerp(1, P.heartScaleMax, danger);
+
+    // ゲージが高いほど振れの頻度を上げる
+    const g = state ? clamp01(state.gauge.value / state.gauge.max) : 0;
+    const newRate = lerp(1, P.twitchFastest / 100, g);
+    if (newRate < twitchRate) anim.twitchTimer *= newRate / twitchRate; // 上がった時はすぐ反映
+    twitchRate = newRate;
 
     if (anim.overflowT >= 0) {
       anim.overflowT += dt;
@@ -126,12 +145,12 @@
   // ハートの拡大率：短いパルスを2つ（ドクン、ドクン）
   function heartScale() {
     const hb = CONFIG.heartbeat;
-    const phase = (anim.time * hb.bpm / 60) % 1;
+    const phase = anim.heartPhase;
     const pulse = (b) => {
       const d = (phase - b.at) / hb.width;
       return d >= 0 && d <= 1 ? Math.sin(d * Math.PI) * b.scale : 0;
     };
-    return 1 + pulse(hb.beat1) + pulse(hb.beat2);
+    return 1 + (pulse(hb.beat1) + pulse(hb.beat2)) * anim.heartAmp;
   }
 
   // 角度ゲージの振れ（度）：素早く振れて戻る
@@ -280,19 +299,42 @@
     // 根元を軸に回転（画面上方向へ持ち上がる向きを正とする）
     ctx.rotate(-deg2rad(angle));
 
-    // 背景：端が丸い細長い水色の長方形
+    // 自作素材（assets/gauge/ に置いた画像）があればそれを使い、無ければ図形で描く
+    const img = window.Game.assets ? window.Game.assets.gauge : {};
     const bgH = g.thickness + g.bgPadding * 2;
-    roundRect(ctx, -g.bgPadding, -bgH / 2, g.length + g.bgPadding * 2, bgH, bgH / 2);
-    ctx.fillStyle = g.bgColor;
-    ctx.fill();
+    const bgX = -g.bgPadding, bgY = -bgH / 2, bgW = g.length + g.bgPadding * 2;
+    const barY = -g.thickness / 2;
+
+    // 背景：端が丸い細長い水色の長方形
+    if (img.bg) {
+      ctx.drawImage(img.bg, bgX, bgY, bgW, bgH);
+    } else {
+      roundRect(ctx, bgX, bgY, bgW, bgH, bgH / 2);
+      ctx.fillStyle = g.bgColor;
+      ctx.fill();
+    }
 
     // バー本体：空の部分はピンク、根元から値に応じて白がたまる
-    ctx.fillStyle = g.emptyColor;
-    ctx.fillRect(0, -g.thickness / 2, g.length, g.thickness);
+    if (img.empty) {
+      ctx.drawImage(img.empty, 0, barY, g.length, g.thickness);
+    } else {
+      ctx.fillStyle = g.emptyColor;
+      ctx.fillRect(0, barY, g.length, g.thickness);
+    }
     const fillLen = g.length * clamp01(gaugeValue / 100);
     if (fillLen > 0) {
-      ctx.fillStyle = g.fillColor;
-      ctx.fillRect(0, -g.thickness / 2, fillLen, g.thickness);
+      if (img.fill) {
+        // 画像は引き伸ばさず、根元から fillLen の分だけ見せる
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, barY, fillLen, g.thickness);
+        ctx.clip();
+        ctx.drawImage(img.fill, 0, barY, g.length, g.thickness);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = g.fillColor;
+        ctx.fillRect(0, barY, fillLen, g.thickness);
+      }
     }
 
     // 100 到達時の白フラッシュ（背景ごと白く光る）
@@ -315,6 +357,23 @@
   function drawBackground(ctx, w, h, flash) {
     ctx.fillStyle = mixColor('#000000', CONFIG.flashColor, flash);
     ctx.fillRect(0, 0, w, h);
+  }
+
+  // ダメージ中の細かい点滅：濃度ダメージは黄色、酸素切れは赤
+  function drawDamageFlash(ctx, w, h, state) {
+    const P = window.Game.params;
+    const maxA = P.damageFlashMax / 100;
+    if (maxA <= 0 || state.paused || state.gameOver) return;
+    // 矩形波に近い明滅（細かくチカチカ）
+    const blink = (offset) => (Math.sin((anim.damageT * P.damageFlashHz + offset) * Math.PI * 2) > 0 ? 1 : 0.25);
+    const layers = [];
+    if (state.concDamage > 0) layers.push([CONFIG.flashColor, state.concDamage, 0]);
+    if (state.o2Damage) layers.push(['#ff1a1a', 1, 0.5]);
+    for (const [color, strength, offset] of layers) {
+      const [r, g, b] = hexToRgb(color);
+      ctx.fillStyle = `rgba(${r},${g},${b},${maxA * strength * blink(offset)})`;
+      ctx.fillRect(0, 0, w, h);
+    }
   }
 
   // 視界の滲み：濃度が上がるほど外側から黄色が内側へ広がる
@@ -404,5 +463,5 @@
     drawOverlay(ctx, width, height, state, safe);
   }
 
-  window.Game.hud = { update, draw, drawBackground, drawVignette, triggerOverflow, gaugeToAngle, CONFIG };
+  window.Game.hud = { update, draw, drawBackground, drawVignette, drawDamageFlash, triggerOverflow, gaugeToAngle, CONFIG };
 })();

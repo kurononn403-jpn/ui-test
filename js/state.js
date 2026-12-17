@@ -16,6 +16,8 @@
     overflowCount: 0,  // ゲージが 100 になった回数
     elapsed: 0,        // 経過時間（秒）
     recovering: false, // タッチして酸素を回復中か
+    o2Damage: false,   // 酸素切れで体力が減っているか（赤い点滅）
+    concDamage: 0,     // 濃度で体力が減っている強さ 0〜1（黄色い点滅）
     paused: false,
     gameOver: false,
     gameOverT: 0,      // ゲーム終了からの経過秒
@@ -37,6 +39,8 @@
       this.overflowCount = 0;
       this.elapsed = 0;
       this.recovering = false;
+      this.o2Damage = false;
+      this.concDamage = 0;
       this.gameOver = false;
       this.gameOverT = 0;
     },
