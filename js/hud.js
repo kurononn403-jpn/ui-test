@@ -40,7 +40,7 @@
       maxAngle: 80,       // 最大角（度）
       length: 140,        // バーの長さ
       thickness: 8,       // バーの太さ
-      bgPadding: 9,       // 水色背景がバーより外にはみ出す量（太さ）
+      bgPadding: 9,       // 水色背景がバーより左右にはみ出す量（縦の長さは調整パネルの gaugeBgHeight）
       emptyColor: '#ff8fb8', // ゲージが空の部分（ピンク）
       fillColor: '#ffffff',  // ゲージがたまった部分（白）
       bgColor: '#7fd8ff',    // 水色
@@ -309,7 +309,7 @@
 
     // 自作素材（assets/gauge/ に置いた画像）があればそれを使い、無ければ図形で描く
     const img = window.Game.assets ? window.Game.assets.gauge : {};
-    const bgH = g.thickness + g.bgPadding * 2;
+    const bgH = window.Game.params.gaugeBgHeight; // 背景（bg）の縦の長さ
     const bgX = -g.bgPadding, bgY = -bgH / 2, bgW = g.length + g.bgPadding * 2;
     const barY = -g.thickness / 2;
 
