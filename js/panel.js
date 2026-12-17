@@ -113,7 +113,7 @@
       ` / 現在の間隔 ${G.game.currentFlashInterval().toFixed(1)}秒\n` +
       `ゲージ初期値 ${state.gaugeBase} / 100到達 ${state.overflowCount}回` +
       ` / 濃度による体力 ${hpRate >= 0 ? '+' : ''}${hpRate.toFixed(1)}/秒\n` +
-      `効果音 ${G.sound.flashCount}件 / ゲージ画像 ${['bg', 'empty', 'fill'].filter((k) => G.assets.gauge[k]).join('・') || 'なし'}`;
+      `効果音 ${G.sound.flashCount}件 / ゲージ画像 ${['bg', 'empty', 'fill', 'base'].filter((k) => G.assets.gauge[k]).join('・') || 'なし'}`;
   }
 
   G.panel = { update };

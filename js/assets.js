@@ -3,6 +3,7 @@
 //  左下のゲージの画像  assets/gauge/bg.png    … 背景（水色の部分）
 //                      assets/gauge/empty.png … ゲージの空の部分（ピンクの部分）
 //                      assets/gauge/fill.png  … ゲージがたまった部分（白の部分）
+//                      assets/gauge/base.png  … 根元に固定表示する土台（中央に % を表示）
 //    → 1 枚だけ置けばその部分だけ差し替わる。横長の画像を想定（根元が左、先端が右）。
 //
 //  黄色フラッシュの効果音  assets/sounds/flash/ に音声ファイルを置き、
@@ -16,7 +17,7 @@
 
   // ---- ゲージ画像 ----
   const gauge = {};
-  ['bg', 'empty', 'fill'].forEach((name) => {
+  ['bg', 'empty', 'fill', 'base'].forEach((name) => {
     const img = new Image();
     img.onload = () => { gauge[name] = img; };
     img.onerror = () => { /* 無ければ図形で描く */ };

@@ -56,6 +56,16 @@
       },
 
       // 100 到達時：白くフラッシュして激しく震える
+      // 根元に固定表示する土台（回転・振動しない）。中央にゲージの % を表示
+      hub: {
+        size: 52,              // 直径（px）。画像を使う場合もこの大きさの正方形に収める
+        bgColor: '#10161d',
+        borderColor: '#7fd8ff',
+        borderWidth: 3,
+        textColor: '#ffffff',
+        fontSize: 15,
+      },
+
       overflow: {
         duration: 0.9,    // 秒
         angleShake: 14,   // 角度の震え幅（度）
@@ -347,6 +357,40 @@
       ctx.restore();
     }
 
+    ctx.restore();
+
+    drawGaugeHub(ctx, px, py, gaugeValue, img.base);
+  }
+
+  // 根元の土台：位置は固定（バーの回転・震えの影響を受けない）
+  function drawGaugeHub(ctx, px, py, gaugeValue, image) {
+    const h = CONFIG.angleGauge.hub;
+    const r = h.size / 2;
+    if (image) {
+      // 縦横比を保ったまま size × size に収める
+      const k = Math.min(h.size / image.width, h.size / image.height);
+      const w = image.width * k, hh = image.height * k;
+      ctx.drawImage(image, px - w / 2, py - hh / 2, w, hh);
+    } else {
+      ctx.beginPath();
+      ctx.arc(px, py, r - h.borderWidth / 2, 0, Math.PI * 2);
+      ctx.fillStyle = h.bgColor;
+      ctx.fill();
+      ctx.lineWidth = h.borderWidth;
+      ctx.strokeStyle = h.borderColor;
+      ctx.stroke();
+    }
+    const pct = Math.floor(clamp01(gaugeValue / 100) * 100);
+    ctx.save();
+    ctx.font = `700 ${h.fontSize}px system-ui, -apple-system, "Hiragino Sans", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    ctx.strokeText(`${pct}%`, px, py + 1);
+    ctx.fillStyle = h.textColor;
+    ctx.fillText(`${pct}%`, px, py + 1);
     ctx.restore();
   }
 
