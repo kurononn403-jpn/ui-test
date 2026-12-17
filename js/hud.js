@@ -370,19 +370,42 @@
       ctx.shadowColor = '#ffffff';
       ctx.shadowBlur = 24 * whiteAlpha;
       ctx.rotate(-bgAngle);
-      roundRect(ctx, bgX, bgY, bgW, bgH, bgH / 2);
-      ctx.fillStyle = '#ffffff';
-      ctx.fill();
+      if (img.bg) {
+        // 画像の形のまま白く光らせる
+        ctx.drawImage(whiteSilhouette(img.bg), bgX, bgY, bgW, bgH);
+      } else {
+        roundRect(ctx, bgX, bgY, bgW, bgH, bgH / 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
       ctx.restore();
     }
 
     ctx.restore();
 
-    drawGaugeHub(ctx, px, py, gaugeValue, img.base);
+    drawGaugeHub(ctx, px, py, gaugeValue, img.base, whiteAlpha);
   }
 
   // 根元の土台：位置は固定（バーの回転・震えの影響を受けない）
-  function drawGaugeHub(ctx, px, py, gaugeValue, image) {
+  // 画像の不透明部分だけを白で塗った画像（白フラッシュ用。画像ごとに 1 回だけ作る）
+  const silhouettes = new WeakMap();
+  function whiteSilhouette(image) {
+    let c = silhouettes.get(image);
+    if (!c) {
+      c = document.createElement('canvas');
+      c.width = image.width;
+      c.height = image.height;
+      const x = c.getContext('2d');
+      x.drawImage(image, 0, 0);
+      x.globalCompositeOperation = 'source-in';
+      x.fillStyle = '#ffffff';
+      x.fillRect(0, 0, c.width, c.height);
+      silhouettes.set(image, c);
+    }
+    return c;
+  }
+
+  function drawGaugeHub(ctx, px, py, gaugeValue, image, whiteAlpha) {
     const P = window.Game.params;
     const h = Object.assign({}, CONFIG.angleGauge.hub, { size: P.hubSize, fontSize: P.hubFontSize });
     px += P.hubOffsetX;  // ＋で右
@@ -393,6 +416,14 @@
       const k = Math.min(h.size / image.width, h.size / image.height);
       const w = image.width * k, hh = image.height * k;
       ctx.drawImage(image, px - w / 2, py - hh / 2, w, hh);
+      if (whiteAlpha > 0) {
+        ctx.save();
+        ctx.globalAlpha = whiteAlpha;
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 24 * whiteAlpha;
+        ctx.drawImage(whiteSilhouette(image), px - w / 2, py - hh / 2, w, hh);
+        ctx.restore();
+      }
     } else {
       ctx.beginPath();
       ctx.arc(px, py, r - h.borderWidth / 2, 0, Math.PI * 2);
